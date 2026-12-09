@@ -230,15 +230,10 @@ const VendorDashboard = () => {
     navigate("/login");
   };
 
-  const navigateTo = (path) => {
-    if (path === "/vendor-profile") {
-      navigate("/vendors");
-    } else {
-      navigate(path);
-    }
-
-    setSidebarOpen(false);
-  };
+ const navigateTo = (path) => {
+  navigate(path);
+  setSidebarOpen(false);
+};
 
   return (
     <PageWrapper>
