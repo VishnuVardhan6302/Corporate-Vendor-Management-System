@@ -1,26 +1,19 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import {
-  LayoutDashboard,
   Building2,
   UserPlus,
-  Users,
   FileText,
   BarChart3,
   FolderOpen,
-  Bell,
-  Settings,
-  Menu,
-  X,
-  LogOut,
-  BriefcaseBusiness,
   Search,
   Plus,
-  Filter,
   Eye,
+  Pencil,
+  X,
   MapPin,
   Mail,
   Phone,
@@ -30,26 +23,15 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  Star,
   Download,
   SlidersHorizontal,
 } from "lucide-react";
 
-// ---------------- NAVIGATION ----------------
+import AppLayout, { PageHeading, StatsRow } from "../AppLayout";
 
-const navigation = [
-  { title: "Business Dashboard", path: "/dashboard", icon: LayoutDashboard },
-  { title: "Vendor Registration", path: "/vendor-registration", icon: UserPlus },
-  { title: "Vendor Directory", path: "/vendors", icon: Users },
-  { title: "Vendor Profile", path: "/vendor-profile", icon: Building2 },
-  { title: "Contract Management", path: "/contracts", icon: FileText },
-  { title: "Vendor Performance Analytics", path: "/analytics", icon: BarChart3 },
-  { title: "Document Management", path: "/documents", icon: FolderOpen },
-  { title: "Notifications", path: "/notifications", icon: Bell },
-  { title: "Admin Settings", path: "/settings", icon: Settings },
-];
-
-// ---------------- HELPERS ----------------
+// ==================================================
+// HELPERS
+// ==================================================
 
 const readStorage = (key) => {
   try {
@@ -60,20 +42,6 @@ const readStorage = (key) => {
   }
 };
 
-const formatDate = (date) => {
-  if (!date) return "Recently added";
-
-  const parsed = new Date(date);
-
-  if (Number.isNaN(parsed.getTime())) return "Recently added";
-
-  return parsed.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-};
-
 const getVendorName = (vendor) =>
   vendor.companyName || vendor.name || "Unnamed Vendor";
 
@@ -81,39 +49,45 @@ const getVendorStatus = (vendor) =>
   vendor.status || "Pending";
 
 const getVendorId = (vendor) =>
-  vendor.id || vendor.email;
+  vendor.id || vendor.email || "unknown";
 
-// ---------------- COMPONENT ----------------
+const normalize = (value) =>
+  String(value ?? "").toLowerCase().trim();
+
+// ==================================================
+// COMPONENT
+// ==================================================
 
 const VendorDirectory = () => {
   const navigate = useNavigate();
-  const location = useLocation();
 
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // ---------------- STATE ----------------
+
   const [vendors, setVendors] = useState([]);
   const [contracts, setContracts] = useState([]);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
+
   const [showFilters, setShowFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
+  // Edit modal state
+  const [editingVendor, setEditingVendor] = useState(null);
+
+  const [editForm, setEditForm] = useState({
+    companyName: "",
+    contactPerson: "",
+    email: "",
+    phone: "",
+    category: "",
+    city: "",
+    state: "",
+    status: "Pending",
+  });
+
   const itemsPerPage = 6;
-
-  // ---------------- USER ----------------
-
-  const loggedInUser = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem("loggedInUser") || "null");
-    } catch {
-      return null;
-    }
-  }, []);
-
-  const userName = loggedInUser?.fullName ||
-    loggedInUser?.name ||
-    "Admin User";
 
   // ---------------- LOAD DATA ----------------
 
@@ -125,32 +99,54 @@ const VendorDirectory = () => {
   useEffect(() => {
     loadData();
 
-    window.addEventListener("focus", loadData);
-    window.addEventListener("storage", loadData);
+    const handleFocus = () => loadData();
+
+    const handleStorage = (event) => {
+      if (!event || ["vendors", "contracts"].includes(event.key)) {
+        loadData();
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("vendorsUpdated", handleFocus);
+    window.addEventListener("contractsUpdated", handleFocus);
 
     return () => {
-      window.removeEventListener("focus", loadData);
-      window.removeEventListener("storage", loadData);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("vendorsUpdated", handleFocus);
+      window.removeEventListener("contractsUpdated", handleFocus);
     };
   }, []);
 
-  // Refresh when navigating back to this page.
-  useEffect(() => {
-    loadData();
-  }, [location.pathname]);
+  // ---------------- CATEGORY OPTIONS ----------------
+
+  const categories = useMemo(() => {
+    return [
+      ...new Set(
+        vendors
+          .map((vendor) => vendor.category)
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+  }, [vendors]);
 
   // ---------------- STATISTICS ----------------
 
   const activeVendors = vendors.filter(
-    (vendor) => getVendorStatus(vendor).toLowerCase() === "active"
+    (vendor) =>
+      normalize(getVendorStatus(vendor)) === "active"
   ).length;
 
   const pendingVendors = vendors.filter(
-    (vendor) => getVendorStatus(vendor).toLowerCase() === "pending"
+    (vendor) =>
+      normalize(getVendorStatus(vendor)) === "pending"
   ).length;
 
   const inactiveVendors = vendors.filter(
-    (vendor) => getVendorStatus(vendor).toLowerCase() === "inactive"
+    (vendor) =>
+      normalize(getVendorStatus(vendor)) === "inactive"
   ).length;
 
   const stats = [
@@ -188,48 +184,48 @@ const VendorDirectory = () => {
     },
   ];
 
-  // ---------------- CATEGORY OPTIONS ----------------
-
-  const categories = useMemo(
-    () => [
-      ...new Set(
-        vendors
-          .map((vendor) => vendor.category)
-          .filter(Boolean)
-      ),
-    ],
-    [vendors]
-  );
-
   // ---------------- FILTERING ----------------
 
   const filteredVendors = useMemo(() => {
     return vendors.filter((vendor) => {
-      const search = searchTerm.toLowerCase();
+      const search = normalize(searchTerm);
 
       const matchesSearch =
-        getVendorName(vendor).toLowerCase().includes(search) ||
-        (vendor.contactPerson || "").toLowerCase().includes(search) ||
-        (vendor.email || "").toLowerCase().includes(search) ||
-        (vendor.category || "").toLowerCase().includes(search) ||
-        (vendor.city || "").toLowerCase().includes(search);
+        normalize(getVendorName(vendor)).includes(search) ||
+        normalize(vendor.contactPerson).includes(search) ||
+        normalize(vendor.email).includes(search) ||
+        normalize(vendor.category).includes(search) ||
+        normalize(vendor.city).includes(search) ||
+        normalize(vendor.state).includes(search) ||
+        normalize(getVendorId(vendor)).includes(search);
 
       const matchesStatus =
         statusFilter === "All" ||
-        getVendorStatus(vendor).toLowerCase() ===
-          statusFilter.toLowerCase();
+        normalize(getVendorStatus(vendor)) ===
+          normalize(statusFilter);
 
       const matchesCategory =
         categoryFilter === "All" ||
         vendor.category === categoryFilter;
 
-      return matchesSearch && matchesStatus && matchesCategory;
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesCategory
+      );
     });
-  }, [vendors, searchTerm, statusFilter, categoryFilter]);
+  }, [
+    vendors,
+    searchTerm,
+    statusFilter,
+    categoryFilter,
+  ]);
 
   // ---------------- PAGINATION ----------------
 
-  const totalPages = Math.ceil(filteredVendors.length / itemsPerPage);
+  const totalPages = Math.ceil(
+    filteredVendors.length / itemsPerPage
+  );
 
   const currentVendors = filteredVendors.slice(
     (currentPage - 1) * itemsPerPage,
@@ -242,11 +238,6 @@ const VendorDirectory = () => {
 
   // ---------------- NAVIGATION ----------------
 
-  const navigateTo = (path) => {
-    navigate(path);
-    setSidebarOpen(false);
-  };
-
   const viewProfile = (vendor) => {
     navigate(
       `/vendor-profile/${encodeURIComponent(getVendorId(vendor))}`,
@@ -254,35 +245,43 @@ const VendorDirectory = () => {
     );
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("loggedInUser");
-    navigate("/login");
+  const navigateTo = (path) => {
+    navigate(path);
   };
 
   // ---------------- CONTRACT COUNT ----------------
 
   const getContractCount = (vendor) => {
     return contracts.filter((contract) => {
-      const vendorId =
+      const contractVendorId =
         contract.vendorId ||
         contract.vendor?.id;
 
-      const vendorEmail =
+      const contractVendorEmail =
         contract.vendorEmail ||
         contract.email ||
         contract.vendor?.email;
 
-      return (
-        (vendorId && vendorId === getVendorId(vendor)) ||
-        (vendorEmail && vendorEmail === vendor.email)
-      );
+      const matchesId =
+        contractVendorId &&
+        String(contractVendorId) === String(getVendorId(vendor));
+
+      const matchesEmail =
+        contractVendorEmail &&
+        normalize(contractVendorEmail) ===
+          normalize(vendor.email);
+
+      return matchesId || matchesEmail;
     }).length;
   };
 
   // ---------------- CSV EXPORT ----------------
 
   const exportVendors = () => {
-    if (!filteredVendors.length) return;
+    if (!filteredVendors.length) {
+      alert("No vendors available to export.");
+      return;
+    }
 
     const headers = [
       "Vendor ID",
@@ -292,6 +291,7 @@ const VendorDirectory = () => {
       "Phone",
       "Category",
       "City",
+      "State",
       "Status",
     ];
 
@@ -303,929 +303,839 @@ const VendorDirectory = () => {
       vendor.phone || "",
       vendor.category || "",
       vendor.city || "",
+      vendor.state || "",
       getVendorStatus(vendor),
     ]);
 
     const escapeCSV = (value) =>
       `"${String(value ?? "").replace(/"/g, '""')}"`;
 
-    const csv = [
-      headers,
-      ...rows,
-    ]
+    const csv = [headers, ...rows]
       .map((row) => row.map(escapeCSV).join(","))
       .join("\n");
 
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
+    const blob = new Blob(
+      ["\uFEFF" + csv],
+      { type: "text/csv;charset=utf-8;" }
+    );
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
 
     link.href = url;
     link.download = "vendors-directory.csv";
+
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
 
     URL.revokeObjectURL(url);
   };
 
-  // ---------------- RENDER ----------------
+  // ---------------- CLEAR FILTERS ----------------
+
+  const clearFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("All");
+    setCategoryFilter("All");
+    setShowFilters(false);
+  };
+
+  // ==================================================
+  // EDIT VENDOR FUNCTIONS
+  // ==================================================
+
+  const handleEditVendor = (vendor) => {
+    setEditingVendor(vendor);
+
+    setEditForm({
+      companyName: vendor.companyName || vendor.name || "",
+      contactPerson: vendor.contactPerson || "",
+      email: vendor.email || "",
+      phone: vendor.phone || "",
+      category: vendor.category || "",
+      city: vendor.city || "",
+      state: vendor.state || "",
+      status: vendor.status || "Pending",
+    });
+  };
+
+  const handleEditChange = (e) => {
+    const { name, value } = e.target;
+
+    setEditForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleSaveVendor = (e) => {
+    e.preventDefault();
+
+    if (!editForm.companyName.trim()) {
+      alert("Company name is required.");
+      return;
+    }
+
+    if (!editForm.email.trim()) {
+      alert("Email address is required.");
+      return;
+    }
+
+    try {
+      const existingVendors = readStorage("vendors");
+
+      const originalId = getVendorId(editingVendor);
+
+      // Prevent duplicate email addresses on another vendor.
+      const duplicateEmail = existingVendors.some((vendor) => {
+        const sameVendor =
+          String(getVendorId(vendor)) === String(originalId);
+
+        return (
+          !sameVendor &&
+          normalize(vendor.email) === normalize(editForm.email)
+        );
+      });
+
+      if (duplicateEmail) {
+        alert("Another vendor is already registered with this email.");
+        return;
+      }
+
+      const updatedVendors = existingVendors.map((vendor) => {
+        const isCurrentVendor =
+          String(getVendorId(vendor)) === String(originalId);
+
+        if (!isCurrentVendor) {
+          return vendor;
+        }
+
+        return {
+          ...vendor,
+          ...editForm,
+          name: editForm.companyName,
+        };
+      });
+
+      localStorage.setItem(
+        "vendors",
+        JSON.stringify(updatedVendors)
+      );
+
+      setVendors(updatedVendors);
+      setEditingVendor(null);
+
+      window.dispatchEvent(new Event("vendorsUpdated"));
+
+      alert("Vendor details updated successfully!");
+    } catch (error) {
+      console.error("Error updating vendor:", error);
+      alert("Unable to update vendor details. Please try again.");
+    }
+  };
+
+  const closeEditModal = () => {
+    setEditingVendor(null);
+  };
+
+  // ==================================================
+  // RENDER
+  // ==================================================
 
   return (
-    <PageWrapper>
-      {sidebarOpen && (
-        <MobileOverlay onClick={() => setSidebarOpen(false)} />
-      )}
+    <AppLayout
+      title="Vendor Directory"
+      breadcrumbs={["Vendor Management", "Directory"]}
+    >
+      <DirectoryContent>
 
-      {/* SIDEBAR */}
+        {/* PAGE HEADING */}
 
-      <Sidebar $open={sidebarOpen}>
-        <Brand>
-          <BrandIcon>
-            <BriefcaseBusiness size={23} />
-          </BrandIcon>
-
-          <BrandText>
-            <BrandName>VendorSphere</BrandName>
-            <BrandSubtitle>MANAGEMENT SYSTEM</BrandSubtitle>
-          </BrandText>
-
-          <MobileClose onClick={() => setSidebarOpen(false)}>
-            <X size={21} />
-          </MobileClose>
-        </Brand>
-
-        <SidebarLabel>MAIN MENU</SidebarLabel>
-
-        <Navigation>
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            const active = location.pathname === item.path;
-
-            return (
-              <NavItem
-                key={item.path}
-                $active={active}
-                onClick={() => navigateTo(item.path)}
-              >
-                <Icon size={18} />
-                <span>{item.title}</span>
-              </NavItem>
-            );
-          })}
-        </Navigation>
-
-        <SidebarBottom>
-          <HelpCard>
-            <HelpIcon>
-              <BriefcaseBusiness size={20} />
-            </HelpIcon>
-
-            <HelpTitle>VendorSphere</HelpTitle>
-
-            <HelpText>
-              Manage your vendors and business relationships in one place.
-            </HelpText>
-          </HelpCard>
-
-          <LogoutButton onClick={handleLogout}>
-            <LogOut size={18} />
-            <span>Logout</span>
-          </LogoutButton>
-        </SidebarBottom>
-      </Sidebar>
-
-      {/* MAIN CONTENT */}
-
-      <MainContent>
-        {/* HEADER */}
-
-        <TopHeader>
-          <HeaderLeft>
-            <MobileMenu onClick={() => setSidebarOpen(true)}>
-              <Menu size={23} />
-            </MobileMenu>
-
-            <HeaderHeading>
-              <PageTitle>Vendor Directory</PageTitle>
-
-              <Breadcrumb>
-                Home <ChevronRight size={13} /> Vendor Management
-                <ChevronRight size={13} /> Directory
-              </Breadcrumb>
-            </HeaderHeading>
-          </HeaderLeft>
-
-          <HeaderRight>
-            <NotificationButton
-              onClick={() => navigateTo("/notifications")}
-            >
-              <Bell size={19} />
-            </NotificationButton>
-
-            <ProfileArea>
-              <Avatar>{userName.charAt(0).toUpperCase()}</Avatar>
-
-              <ProfileDetails>
-                <ProfileName>{userName}</ProfileName>
-                <ProfileRole>Administrator</ProfileRole>
-              </ProfileDetails>
-            </ProfileArea>
-          </HeaderRight>
-        </TopHeader>
-
-        <Content>
-          {/* PAGE HEADING */}
-
-          <WelcomeSection>
-            <WelcomeContent>
-              <Eyebrow>VENDOR MANAGEMENT</Eyebrow>
-
-              <WelcomeTitle>Vendor Directory</WelcomeTitle>
-
-              <WelcomeDescription>
-                Manage, search, and monitor all your registered business
-                partners from one centralized directory.
-              </WelcomeDescription>
-            </WelcomeContent>
-
-            <WelcomeActions>
+        <PageHeading
+          eyebrow="VENDOR MANAGEMENT"
+          title="Vendor Directory"
+          description="Manage, search, and monitor all your registered business partners from one centralized directory."
+          actions={
+            <>
               <SecondaryButton onClick={exportVendors}>
                 <Download size={17} />
                 Export Vendors
               </SecondaryButton>
 
               <PrimaryButton
-                onClick={() => navigateTo("/vendor-registration")}
+                onClick={() =>
+                  navigateTo("/vendor-registration")
+                }
               >
                 <Plus size={18} />
                 Add New Vendor
               </PrimaryButton>
-            </WelcomeActions>
-          </WelcomeSection>
+            </>
+          }
+        />
 
-          {/* STATISTICS */}
+        {/* STATISTICS */}
 
-          <StatsGrid>
-            {stats.map((stat) => {
-              const Icon = stat.icon;
+        <StatsRow stats={stats} />
 
-              return (
-                <StatCard key={stat.title}>
-                  <StatTop>
-                    <StatIcon
-                      $background={stat.background}
-                      $color={stat.color}
-                    >
-                      <Icon size={21} />
-                    </StatIcon>
-                  </StatTop>
+        {/* DIRECTORY PANEL */}
 
-                  <StatValue>{stat.value}</StatValue>
-                  <StatTitle>{stat.title}</StatTitle>
-                  <StatDescription>{stat.description}</StatDescription>
-                </StatCard>
-              );
-            })}
-          </StatsGrid>
+        <DirectoryPanel>
 
-          {/* DIRECTORY PANEL */}
+          <PanelHeader>
+            <div>
+              <PanelTitle>
+                All Registered Vendors
+              </PanelTitle>
 
-          <DirectoryPanel>
-            <PanelHeader>
-              <div>
-                <PanelTitle>All Registered Vendors</PanelTitle>
+              <PanelSubtitle>
+                Browse and manage your organization's vendor database.
+              </PanelSubtitle>
+            </div>
 
-                <PanelSubtitle>
-                  Browse and manage your organization's vendor database.
-                </PanelSubtitle>
-              </div>
+            <TotalBadge>
+              {filteredVendors.length} Vendors
+            </TotalBadge>
+          </PanelHeader>
 
-              <TotalBadge>
-                {filteredVendors.length} Vendors
-              </TotalBadge>
-            </PanelHeader>
+          {/* SEARCH AND FILTER */}
 
-            {/* SEARCH AND FILTER */}
+          <Toolbar>
 
-            <Toolbar>
-              <SearchWrapper>
-                <Search size={18} />
+            <SearchWrapper>
+              <Search size={18} />
 
-                <SearchInput
-                  placeholder="Search by vendor name, email, category..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </SearchWrapper>
+              <SearchInput
+                placeholder="Search by vendor name, email, category..."
+                value={searchTerm}
+                onChange={(e) =>
+                  setSearchTerm(e.target.value)
+                }
+              />
+            </SearchWrapper>
 
-              <FilterButton
-                $active={showFilters}
-                onClick={() => setShowFilters(!showFilters)}
-              >
-                <SlidersHorizontal size={17} />
-                Filters
-                <FilterCount>
-                  {(statusFilter !== "All" ? 1 : 0) +
-                    (categoryFilter !== "All" ? 1 : 0)}
-                </FilterCount>
-              </FilterButton>
+            <FilterButton
+              $active={showFilters}
+              onClick={() =>
+                setShowFilters((prev) => !prev)
+              }
+            >
+              <SlidersHorizontal size={17} />
+              Filters
 
-              <ClearButton
-                onClick={() => {
-                  setSearchTerm("");
-                  setStatusFilter("All");
-                  setCategoryFilter("All");
-                }}
-              >
-                Clear All
-              </ClearButton>
-            </Toolbar>
+              <FilterCount>
+                {(statusFilter !== "All" ? 1 : 0) +
+                  (categoryFilter !== "All" ? 1 : 0)}
+              </FilterCount>
+            </FilterButton>
 
-            {showFilters && (
-              <FilterPanel>
-                <FilterGroup>
-                  <FilterLabel>Vendor Status</FilterLabel>
+            <ClearButton onClick={clearFilters}>
+              Clear All
+            </ClearButton>
 
-                  <FilterSelect
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                  >
-                    <option value="All">All Statuses</option>
-                    <option value="Active">Active</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Approved">Approved</option>
-                    <option value="Inactive">Inactive</option>
-                  </FilterSelect>
-                </FilterGroup>
+          </Toolbar>
 
-                <FilterGroup>
-                  <FilterLabel>Business Category</FilterLabel>
+          {/* FILTER PANEL */}
 
-                  <FilterSelect
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                  >
-                    <option value="All">All Categories</option>
+          {showFilters && (
+            <FilterPanel>
 
-                    {categories.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </FilterSelect>
-                </FilterGroup>
-              </FilterPanel>
-            )}
+              <FilterGroup>
+                <FilterLabel>
+                  Vendor Status
+                </FilterLabel>
 
-            {/* TABLE */}
+                <FilterSelect
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value)
+                  }
+                >
+                  <option value="All">All Statuses</option>
+                  <option value="Active">Active</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Inactive">Inactive</option>
+                  <option value="Rejected">Rejected</option>
+                </FilterSelect>
+              </FilterGroup>
 
-            <TableWrapper>
-              <VendorTable>
-                <thead>
-                  <tr>
-                    <th>VENDOR DETAILS</th>
-                    <th>CATEGORY</th>
-                    <th>CONTACT INFORMATION</th>
-                    <th>LOCATION</th>
-                    <th>CONTRACTS</th>
-                    <th>STATUS</th>
-                    <th>ACTIONS</th>
-                  </tr>
-                </thead>
+              <FilterGroup>
+                <FilterLabel>
+                  Business Category
+                </FilterLabel>
 
-                <tbody>
-                  {currentVendors.length > 0 ? (
-                    currentVendors.map((vendor) => (
-                      <tr key={getVendorId(vendor)}>
-                        <td>
-                          <VendorCell>
-                            <VendorAvatar>
-                              {getVendorName(vendor)
-                                .charAt(0)
-                                .toUpperCase()}
-                            </VendorAvatar>
+                <FilterSelect
+                  value={categoryFilter}
+                  onChange={(e) =>
+                    setCategoryFilter(e.target.value)
+                  }
+                >
+                  <option value="All">All Categories</option>
 
-                            <VendorInfo>
-                              <VendorName>
-                                {getVendorName(vendor)}
-                              </VendorName>
+                  {categories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </FilterSelect>
+              </FilterGroup>
 
-                              <VendorId>
-                                ID: {getVendorId(vendor)}
-                              </VendorId>
-                            </VendorInfo>
-                          </VendorCell>
-                        </td>
+            </FilterPanel>
+          )}
 
-                        <td>
-                          <CategoryBadge>
-                            {vendor.category || "Not specified"}
-                          </CategoryBadge>
-                        </td>
+          {/* VENDOR TABLE */}
 
-                        <td>
-                          <ContactInfo>
-                            <ContactLine>
-                              <Mail size={14} />
+          <TableWrapper>
+            <VendorTable>
+
+              <thead>
+                <tr>
+                  <th>VENDOR DETAILS</th>
+                  <th>CATEGORY</th>
+                  <th>CONTACT INFORMATION</th>
+                  <th>LOCATION</th>
+                  <th>CONTRACTS</th>
+                  <th>STATUS</th>
+                  <th>ACTIONS</th>
+                </tr>
+              </thead>
+
+              <tbody>
+
+                {currentVendors.length > 0 ? (
+                  currentVendors.map((vendor) => (
+                    <tr key={getVendorId(vendor)}>
+
+                      {/* VENDOR DETAILS */}
+
+                      <td>
+                        <VendorCell>
+                          <VendorAvatar>
+                            {getVendorName(vendor)
+                              .charAt(0)
+                              .toUpperCase()}
+                          </VendorAvatar>
+
+                          <VendorInfo>
+                            <VendorName>
+                              {getVendorName(vendor)}
+                            </VendorName>
+
+                            <VendorId>
+                              ID: {getVendorId(vendor)}
+                            </VendorId>
+                          </VendorInfo>
+                        </VendorCell>
+                      </td>
+
+                      {/* CATEGORY */}
+
+                      <td>
+                        <CategoryBadge>
+                          {vendor.category || "Not specified"}
+                        </CategoryBadge>
+                      </td>
+
+                      {/* CONTACT INFORMATION */}
+
+                      <td>
+                        <ContactInfo>
+                          <ContactLine>
+                            <Mail size={14} />
+                            <span>
                               {vendor.email || "Not available"}
-                            </ContactLine>
+                            </span>
+                          </ContactLine>
 
-                            <ContactLine>
-                              <Phone size={14} />
+                          <ContactLine>
+                            <Phone size={14} />
+                            <span>
                               {vendor.phone || "Not available"}
-                            </ContactLine>
-                          </ContactInfo>
-                        </td>
+                            </span>
+                          </ContactLine>
+                        </ContactInfo>
+                      </td>
 
-                        <td>
-                          <LocationText>
-                            <MapPin size={15} />
+                      {/* LOCATION */}
+
+                      <td>
+                        <LocationText>
+                          <MapPin size={15} />
+
+                          <span>
                             {[
                               vendor.city,
                               vendor.state,
-                            ].filter(Boolean).join(", ") || "Not specified"}
-                          </LocationText>
-                        </td>
+                            ]
+                              .filter(Boolean)
+                              .join(", ") || "Not specified"}
+                          </span>
+                        </LocationText>
+                      </td>
 
-                        <td>
-                          <ContractCount
+                      {/* CONTRACTS */}
+
+                      <td>
+                        <ContractCount
+                          onClick={() =>
+                            navigate(
+                              `/contracts?vendorId=${encodeURIComponent(
+                                getVendorId(vendor)
+                              )}`
+                            )
+                          }
+                          title="View Vendor Contracts"
+                        >
+                          <FileText size={15} />
+                          {getContractCount(vendor)}
+                        </ContractCount>
+                      </td>
+
+                      {/* STATUS */}
+
+                      <td>
+                        <StatusBadge
+                          $status={getVendorStatus(vendor)}
+                        >
+                          <StatusDot
+                            $status={getVendorStatus(vendor)}
+                          />
+
+                          {getVendorStatus(vendor)}
+                        </StatusBadge>
+                      </td>
+
+                      {/* ACTIONS */}
+
+                      <td>
+                        <ActionGroup>
+
+                          <ActionButton
+                            type="button"
+                            title="View Vendor Profile"
+                            onClick={() => viewProfile(vendor)}
+                          >
+                            <Eye size={17} />
+                          </ActionButton>
+
+                          <ActionButton
+                            type="button"
+                            title="Edit Vendor Details"
+                            onClick={() => handleEditVendor(vendor)}
+                          >
+                            <Pencil size={17} />
+                          </ActionButton>
+
+                          <ActionButton
+                            type="button"
+                            title="View Vendor Analytics"
                             onClick={() =>
                               navigate(
-                                `/contracts?vendorId=${encodeURIComponent(
+                                `/analytics?vendorId=${encodeURIComponent(
                                   getVendorId(vendor)
                                 )}`
                               )
                             }
                           >
-                            <FileText size={15} />
-                            {getContractCount(vendor)}
-                          </ContractCount>
-                        </td>
+                            <BarChart3 size={17} />
+                          </ActionButton>
 
-                        <td>
-                          <StatusBadge $status={getVendorStatus(vendor)}>
-                            <StatusDot $status={getVendorStatus(vendor)} />
-                            {getVendorStatus(vendor)}
-                          </StatusBadge>
-                        </td>
+                          <ActionButton
+                            type="button"
+                            title="View Vendor Documents"
+                            onClick={() =>
+                              navigate(
+                                `/documents?vendorId=${encodeURIComponent(
+                                  getVendorId(vendor)
+                                )}`
+                              )
+                            }
+                          >
+                            <FolderOpen size={17} />
+                          </ActionButton>
 
-                        <td>
-                          <ActionGroup>
-                            <ActionButton
-                              title="View Vendor Profile"
-                              onClick={() => viewProfile(vendor)}
-                            >
-                              <Eye size={17} />
-                            </ActionButton>
-
-                            <ActionButton
-                              title="View Vendor Analytics"
-                              onClick={() =>
-                                navigate(
-                                  `/analytics?vendorId=${encodeURIComponent(
-                                    getVendorId(vendor)
-                                  )}`
-                                )
-                              }
-                            >
-                              <BarChart3 size={17} />
-                            </ActionButton>
-
-                            <ActionButton
-                              title="View Vendor Documents"
-                              onClick={() =>
-                                navigate(
-                                  `/documents?vendorId=${encodeURIComponent(
-                                    getVendorId(vendor)
-                                  )}`
-                                )
-                              }
-                            >
-                              <FolderOpen size={17} />
-                            </ActionButton>
-                          </ActionGroup>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan="7">
-                        <EmptyState>
-                          <EmptyIcon>
-                            <Building2 size={32} />
-                          </EmptyIcon>
-
-                          <EmptyTitle>No Vendors Found</EmptyTitle>
-
-                          <EmptyText>
-                            {vendors.length === 0
-                              ? "You haven't registered any vendors yet. Start by adding your first business partner."
-                              : "No vendors match your current search or filter criteria."}
-                          </EmptyText>
-
-                          {vendors.length === 0 && (
-                            <PrimaryButton
-                              onClick={() =>
-                                navigateTo("/vendor-registration")
-                              }
-                            >
-                              <Plus size={17} />
-                              Register Your First Vendor
-                            </PrimaryButton>
-                          )}
-                        </EmptyState>
+                        </ActionGroup>
                       </td>
+
                     </tr>
-                  )}
-                </tbody>
-              </VendorTable>
-            </TableWrapper>
+                  ))
+                ) : (
 
-            {/* PAGINATION */}
+                  /* EMPTY STATE */
 
-            {filteredVendors.length > 0 && (
-              <Pagination>
-                <PaginationInfo>
-                  Showing{" "}
-                  {(currentPage - 1) * itemsPerPage + 1} to{" "}
-                  {Math.min(
-                    currentPage * itemsPerPage,
-                    filteredVendors.length
-                  )}{" "}
-                  of {filteredVendors.length} vendors
-                </PaginationInfo>
+                  <tr>
+                    <td colSpan="7">
+                      <EmptyState>
 
-                <PaginationActions>
+                        <EmptyIcon>
+                          <Building2 size={32} />
+                        </EmptyIcon>
+
+                        <EmptyTitle>
+                          No Vendors Found
+                        </EmptyTitle>
+
+                        <EmptyText>
+                          {vendors.length === 0
+                            ? "You haven't registered any vendors yet. Start by adding your first business partner."
+                            : "No vendors match your current search or filter criteria."}
+                        </EmptyText>
+
+                        {vendors.length === 0 && (
+                          <PrimaryButton
+                            onClick={() =>
+                              navigateTo("/vendor-registration")
+                            }
+                          >
+                            <Plus size={17} />
+                            Register Your First Vendor
+                          </PrimaryButton>
+                        )}
+
+                      </EmptyState>
+                    </td>
+                  </tr>
+
+                )}
+
+              </tbody>
+
+            </VendorTable>
+          </TableWrapper>
+
+          {/* PAGINATION */}
+
+          {filteredVendors.length > 0 && (
+            <Pagination>
+
+              <PaginationInfo>
+                Showing{" "}
+                {(currentPage - 1) * itemsPerPage + 1}
+                {" "}to{" "}
+                {Math.min(
+                  currentPage * itemsPerPage,
+                  filteredVendors.length
+                )}
+                {" "}of {filteredVendors.length} vendors
+              </PaginationInfo>
+
+              <PaginationActions>
+
+                <PageButton
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() =>
+                    setCurrentPage((prev) =>
+                      Math.max(prev - 1, 1)
+                    )
+                  }
+                >
+                  <ChevronLeft size={17} />
+                </PageButton>
+
+                {Array.from(
+                  { length: totalPages },
+                  (_, index) => index + 1
+                ).map((page) => (
                   <PageButton
-                    disabled={currentPage === 1}
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.max(prev - 1, 1))
-                    }
+                    type="button"
+                    key={page}
+                    $active={currentPage === page}
+                    onClick={() => setCurrentPage(page)}
                   >
-                    <ChevronLeft size={17} />
+                    {page}
                   </PageButton>
+                ))}
 
-                  {Array.from(
-                    { length: totalPages },
-                    (_, index) => index + 1
-                  ).map((page) => (
-                    <PageButton
-                      key={page}
-                      $active={currentPage === page}
-                      onClick={() => setCurrentPage(page)}
+                <PageButton
+                  type="button"
+                  disabled={currentPage === totalPages}
+                  onClick={() =>
+                    setCurrentPage((prev) =>
+                      Math.min(prev + 1, totalPages)
+                    )
+                  }
+                >
+                  <ChevronRight size={17} />
+                </PageButton>
+
+              </PaginationActions>
+
+            </Pagination>
+          )}
+
+        </DirectoryPanel>
+
+        {/* QUICK ACTIONS */}
+
+        <QuickActionsPanel>
+
+          <QuickHeading>
+            Vendor Management Shortcuts
+          </QuickHeading>
+
+          <QuickGrid>
+
+            <QuickCard
+              onClick={() =>
+                navigateTo("/vendor-registration")
+              }
+            >
+              <QuickIcon $color="#167D8D">
+                <UserPlus size={21} />
+              </QuickIcon>
+
+              <QuickText>
+                <QuickTitle>
+                  Register Vendor
+                </QuickTitle>
+
+                <QuickDescription>
+                  Add a new business partner
+                </QuickDescription>
+              </QuickText>
+
+              <ArrowUpRight size={18} />
+            </QuickCard>
+
+            <QuickCard
+              onClick={() => navigateTo("/contracts")}
+            >
+              <QuickIcon $color="#6377B8">
+                <FileText size={21} />
+              </QuickIcon>
+
+              <QuickText>
+                <QuickTitle>
+                  Manage Contracts
+                </QuickTitle>
+
+                <QuickDescription>
+                  Review vendor agreements
+                </QuickDescription>
+              </QuickText>
+
+              <ArrowUpRight size={18} />
+            </QuickCard>
+
+            <QuickCard
+              onClick={() => navigateTo("/analytics")}
+            >
+              <QuickIcon $color="#26845D">
+                <BarChart3 size={21} />
+              </QuickIcon>
+
+              <QuickText>
+                <QuickTitle>
+                  Performance Analytics
+                </QuickTitle>
+
+                <QuickDescription>
+                  Monitor vendor performance
+                </QuickDescription>
+              </QuickText>
+
+              <ArrowUpRight size={18} />
+            </QuickCard>
+
+            <QuickCard
+              onClick={() => navigateTo("/documents")}
+            >
+              <QuickIcon $color="#C28A32">
+                <FolderOpen size={21} />
+              </QuickIcon>
+
+              <QuickText>
+                <QuickTitle>
+                  Vendor Documents
+                </QuickTitle>
+
+                <QuickDescription>
+                  Access business documents
+                </QuickDescription>
+              </QuickText>
+
+              <ArrowUpRight size={18} />
+            </QuickCard>
+
+          </QuickGrid>
+        </QuickActionsPanel>
+
+        {/* ==================================================
+            EDIT VENDOR MODAL
+        ================================================== */}
+
+        {editingVendor && (
+          <ModalOverlay onClick={closeEditModal}>
+            <EditModal onClick={(e) => e.stopPropagation()}>
+
+              <ModalHeader>
+                <div>
+                  <ModalTitle>
+                    Edit Vendor Details
+                  </ModalTitle>
+
+                  <ModalDescription>
+                    Update the information for this registered vendor.
+                  </ModalDescription>
+                </div>
+
+                <CloseButton
+                  type="button"
+                  onClick={closeEditModal}
+                  aria-label="Close edit form"
+                >
+                  <X size={20} />
+                </CloseButton>
+              </ModalHeader>
+
+              <EditForm onSubmit={handleSaveVendor}>
+
+                <FormGrid>
+
+                  <FormGroup>
+                    <FormLabel>Company Name *</FormLabel>
+
+                    <FormInput
+                      name="companyName"
+                      value={editForm.companyName}
+                      onChange={handleEditChange}
+                      placeholder="Enter company name"
+                      required
+                    />
+                  </FormGroup>
+
+                  <FormGroup>
+                    <FormLabel>Contact Person</FormLabel>
+
+                    <FormInput
+                      name="contactPerson"
+                      value={editForm.contactPerson}
+                      onChange={handleEditChange}
+                      placeholder="Enter contact person"
+                    />
+                  </FormGroup>
+
+                  <FormGroup>
+                    <FormLabel>Email Address *</FormLabel>
+
+                    <FormInput
+                      type="email"
+                      name="email"
+                      value={editForm.email}
+                      onChange={handleEditChange}
+                      placeholder="Enter email address"
+                      required
+                    />
+                  </FormGroup>
+
+                  <FormGroup>
+                    <FormLabel>Phone Number</FormLabel>
+
+                    <FormInput
+                      type="tel"
+                      name="phone"
+                      value={editForm.phone}
+                      onChange={handleEditChange}
+                      placeholder="Enter phone number"
+                    />
+                  </FormGroup>
+
+                  <FormGroup>
+                    <FormLabel>Business Category</FormLabel>
+
+                    <FormInput
+                      name="category"
+                      value={editForm.category}
+                      onChange={handleEditChange}
+                      placeholder="Enter business category"
+                    />
+                  </FormGroup>
+
+                  <FormGroup>
+                    <FormLabel>City</FormLabel>
+
+                    <FormInput
+                      name="city"
+                      value={editForm.city}
+                      onChange={handleEditChange}
+                      placeholder="Enter city"
+                    />
+                  </FormGroup>
+
+                  <FormGroup>
+                    <FormLabel>State</FormLabel>
+
+                    <FormInput
+                      name="state"
+                      value={editForm.state}
+                      onChange={handleEditChange}
+                      placeholder="Enter state"
+                    />
+                  </FormGroup>
+
+                  <FormGroup>
+                    <FormLabel>Vendor Status</FormLabel>
+
+                    <FormSelect
+                      name="status"
+                      value={editForm.status}
+                      onChange={handleEditChange}
                     >
-                      {page}
-                    </PageButton>
-                  ))}
+                      <option value="Active">Active</option>
+                      <option value="Pending">Pending</option>
+                      <option value="Approved">Approved</option>
+                      <option value="Inactive">Inactive</option>
+                      <option value="Rejected">Rejected</option>
+                    </FormSelect>
+                  </FormGroup>
 
-                  <PageButton
-                    disabled={currentPage === totalPages}
-                    onClick={() =>
-                      setCurrentPage((prev) =>
-                        Math.min(prev + 1, totalPages)
-                      )
-                    }
+                </FormGrid>
+
+                <ModalActions>
+
+                  <CancelButton
+                    type="button"
+                    onClick={closeEditModal}
                   >
-                    <ChevronRight size={17} />
-                  </PageButton>
-                </PaginationActions>
-              </Pagination>
-            )}
-          </DirectoryPanel>
+                    Cancel
+                  </CancelButton>
 
-          {/* QUICK ACTIONS */}
+                  <SaveButton type="submit">
+                    <CheckCircle2 size={17} />
+                    Save Changes
+                  </SaveButton>
 
-          <QuickActionsPanel>
-            <QuickHeading>Vendor Management Shortcuts</QuickHeading>
+                </ModalActions>
 
-            <QuickGrid>
-              <QuickCard
-                onClick={() => navigateTo("/vendor-registration")}
-              >
-                <QuickIcon $color="#167D8D">
-                  <UserPlus size={21} />
-                </QuickIcon>
+              </EditForm>
+            </EditModal>
+          </ModalOverlay>
+        )}
 
-                <div>
-                  <QuickTitle>Register Vendor</QuickTitle>
-                  <QuickDescription>
-                    Add a new business partner
-                  </QuickDescription>
-                </div>
-
-                <ArrowUpRight size={18} />
-              </QuickCard>
-
-              <QuickCard onClick={() => navigateTo("/contracts")}>
-                <QuickIcon $color="#6377B8">
-                  <FileText size={21} />
-                </QuickIcon>
-
-                <div>
-                  <QuickTitle>Manage Contracts</QuickTitle>
-                  <QuickDescription>
-                    Review vendor agreements
-                  </QuickDescription>
-                </div>
-
-                <ArrowUpRight size={18} />
-              </QuickCard>
-
-              <QuickCard onClick={() => navigateTo("/analytics")}>
-                <QuickIcon $color="#26845D">
-                  <BarChart3 size={21} />
-                </QuickIcon>
-
-                <div>
-                  <QuickTitle>Performance Analytics</QuickTitle>
-                  <QuickDescription>
-                    Monitor vendor performance
-                  </QuickDescription>
-                </div>
-
-                <ArrowUpRight size={18} />
-              </QuickCard>
-
-              <QuickCard onClick={() => navigateTo("/documents")}>
-                <QuickIcon $color="#C28A32">
-                  <FolderOpen size={21} />
-                </QuickIcon>
-
-                <div>
-                  <QuickTitle>Vendor Documents</QuickTitle>
-                  <QuickDescription>
-                    Access business documents
-                  </QuickDescription>
-                </div>
-
-                <ArrowUpRight size={18} />
-              </QuickCard>
-            </QuickGrid>
-          </QuickActionsPanel>
-
-          <Footer>
-            <span>© 2026 VendorSphere. All rights reserved.</span>
-            <span>Secure Vendor Management</span>
-          </Footer>
-        </Content>
-      </MainContent>
-    </PageWrapper>
+      </DirectoryContent>
+    </AppLayout>
   );
 };
 
 export default VendorDirectory;
 
 // ==================================================
-// STYLED COMPONENTS
+// PAGE-SPECIFIC STYLED COMPONENTS
 // ==================================================
 
-const PageWrapper = styled.div`
-  display: flex;
-  min-height: 100vh;
-  background: #EEEEEE;
-  font-family: "Inter", "Segoe UI", sans-serif;
-`;
-
-const MobileOverlay = styled.div`
-  display: none;
-
-  @media (max-width: 900px) {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(7, 27, 43, 0.65);
-    z-index: 90;
-  }
-`;
-
-const Sidebar = styled.aside`
-  width: 260px;
-  min-width: 260px;
-  height: 100vh;
-  position: sticky;
-  top: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  padding: 24px 16px 18px;
-  background: #071B2B;
-  color: #EEEEEE;
-  z-index: 100;
-  transition: transform 0.3s ease;
-
-  @media (max-width: 900px) {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 275px;
-    transform: ${({ $open }) =>
-      $open ? "translateX(0)" : "translateX(-100%)"};
-  }
-`;
-
-const Brand = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 2px 5px 28px;
-`;
-
-const BrandIcon = styled.div`
-  width: 43px;
-  height: 43px;
-  border-radius: 12px;
-  background: #167D8D;
-  display: grid;
-  place-items: center;
-  color: white;
-  flex-shrink: 0;
-`;
-
-const BrandText = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-`;
-
-const BrandName = styled.h2`
-  font-size: 19px;
-  font-weight: 750;
-  margin: 0;
-  color: white;
-`;
-
-const BrandSubtitle = styled.span`
-  font-size: 8px;
-  letter-spacing: 2px;
-  color: #B9E4E8;
-  font-weight: 700;
-`;
-
-const MobileClose = styled.button`
-  display: none;
-  margin-left: auto;
-  background: transparent;
-  color: white;
-  border: 0;
-  cursor: pointer;
-
-  @media (max-width: 900px) {
-    display: block;
-  }
-`;
-
-const SidebarLabel = styled.div`
-  font-size: 10px;
-  letter-spacing: 1.6px;
-  color: #8DA3B0;
-  font-weight: 700;
-  padding: 12px 12px;
-`;
-
-const Navigation = styled.nav`
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-`;
-
-const NavItem = styled.button`
+const DirectoryContent = styled.div`
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 12px;
-  border: none;
-  border-radius: 8px;
-  background: ${({ $active }) => $active ? "#167D8D" : "transparent"};
-  color: ${({ $active }) => $active ? "#FFFFFF" : "#C4D0D7"};
-  font-size: 12px;
-  font-weight: ${({ $active }) => $active ? 700 : 500};
-  text-align: left;
-  cursor: pointer;
-  transition: 0.2s;
-
-  &:hover {
-    background: #12364A;
-    color: white;
-  }
-
-  span {
-    flex: 1;
-  }
-`;
-
-const SidebarBottom = styled.div`
-  margin-top: auto;
-  padding-top: 25px;
-`;
-
-const HelpCard = styled.div`
-  background: #102D40;
-  padding: 17px;
-  border-radius: 12px;
-  margin-bottom: 18px;
-`;
-
-const HelpIcon = styled.div`
-  color: #B9E4E8;
-  margin-bottom: 10px;
-`;
-
-const HelpTitle = styled.h4`
-  margin: 0 0 7px;
-  color: white;
-  font-size: 13px;
-`;
-
-const HelpText = styled.p`
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.6;
-  color: #A9BBC5;
-`;
-
-const LogoutButton = styled.button`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 12px;
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: #E6B6B6;
-  cursor: pointer;
-  font-size: 13px;
-  border-radius: 8px;
-
-  &:hover {
-    background: #183448;
-  }
-`;
-
-const MainContent = styled.main`
-  flex: 1;
   min-width: 0;
-`;
-
-const TopHeader = styled.header`
-  min-height: 82px;
-  padding: 15px 35px;
-  background: white;
-  border-bottom: 1px solid #E5EAED;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-
-  @media (max-width: 600px) {
-    padding: 15px;
-  }
-`;
-
-const HeaderLeft = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 13px;
-`;
-
-const MobileMenu = styled.button`
-  display: none;
-  border: none;
-  background: transparent;
-  color: #071B2B;
-  cursor: pointer;
-
-  @media (max-width: 900px) {
-    display: block;
-  }
-`;
-
-const HeaderHeading = styled.div``;
-
-const PageTitle = styled.h2`
-  font-size: 18px;
-  color: #243746;
-  margin: 0 0 6px;
-  font-weight: 750;
-`;
-
-const Breadcrumb = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #88949B;
-  font-size: 11px;
-`;
-
-const HeaderRight = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 22px;
-`;
-
-const NotificationButton = styled.button`
-  position: relative;
-  background: #F5F8F9;
-  border: 1px solid #E7ECEF;
-  border-radius: 10px;
-  width: 39px;
-  height: 39px;
-  display: grid;
-  place-items: center;
-  color: #435762;
-  cursor: pointer;
-`;
-
-const ProfileArea = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-`;
-
-const Avatar = styled.div`
-  width: 39px;
-  height: 39px;
-  border-radius: 50%;
-  background: #167D8D;
-  color: white;
-  display: grid;
-  place-items: center;
-  font-size: 15px;
-  font-weight: 700;
-`;
-
-const ProfileDetails = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 23px;
 
-  @media (max-width: 500px) {
-    display: none;
+  > * {
+    min-width: 0;
   }
-`;
-
-const ProfileName = styled.strong`
-  font-size: 12px;
-  color: #243746;
-`;
-
-const ProfileRole = styled.span`
-  font-size: 10px;
-  color: #82919A;
-`;
-
-const Content = styled.div`
-  padding: 30px 35px;
-  max-width: 1700px;
-  margin: auto;
-
-  @media (max-width: 700px) {
-    padding: 20px 14px;
-  }
-`;
-
-const WelcomeSection = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 25px;
-
-  @media (max-width: 850px) {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-`;
-
-const WelcomeContent = styled.div``;
-
-const Eyebrow = styled.span`
-  color: #167D8D;
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 1.7px;
-`;
-
-const WelcomeTitle = styled.h1`
-  margin: 8px 0;
-  font-size: clamp(23px, 3vw, 29px);
-  color: #071B2B;
-  font-weight: 750;
-`;
-
-const WelcomeDescription = styled.p`
-  margin: 0;
-  color: #78868E;
-  font-size: 13px;
-  line-height: 1.6;
-`;
-
-const WelcomeActions = styled.div`
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
 `;
 
 const PrimaryButton = styled.button`
@@ -1242,10 +1152,16 @@ const PrimaryButton = styled.button`
   font-weight: 650;
   cursor: pointer;
   transition: 0.2s;
+  white-space: nowrap;
 
   &:hover {
     background: #116574;
     transform: translateY(-2px);
+  }
+
+  &:focus-visible {
+    outline: 3px solid #B9E4E8;
+    outline-offset: 2px;
   }
 `;
 
@@ -1261,6 +1177,8 @@ const SecondaryButton = styled.button`
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  transition: 0.2s;
 
   &:hover {
     background: #F2F8F9;
@@ -1268,78 +1186,14 @@ const SecondaryButton = styled.button`
   }
 `;
 
-const StatsGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 17px;
-  margin-bottom: 25px;
-
-  @media (max-width: 1000px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @media (max-width: 480px) {
-    gap: 10px;
-  }
-`;
-
-const StatCard = styled.div`
-  background: white;
-  padding: 19px;
-  border-radius: 12px;
-  border: 1px solid #E7ECEF;
-  transition: 0.2s;
-
-  &:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 22px rgba(7, 27, 43, 0.06);
-  }
-
-  @media (max-width: 480px) {
-    padding: 13px;
-  }
-`;
-
-const StatTop = styled.div`
-  display: flex;
-  justify-content: space-between;
-`;
-
-const StatIcon = styled.div`
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  color: ${({ $color }) => $color};
-  background: ${({ $background }) => $background};
-`;
-
-const StatValue = styled.h2`
-  margin: 15px 0 3px;
-  font-size: 27px;
-  color: #071B2B;
-  font-weight: 750;
-`;
-
-const StatTitle = styled.div`
-  color: #344B59;
-  font-size: 12px;
-  font-weight: 700;
-`;
-
-const StatDescription = styled.div`
-  color: #91A0A8;
-  font-size: 10px;
-  margin-top: 6px;
-`;
-
 const DirectoryPanel = styled.section`
+  width: 100%;
+  min-width: 0;
   background: white;
   border: 1px solid #E5EAED;
   border-radius: 13px;
   padding: 23px;
-  margin-bottom: 24px;
+  box-sizing: border-box;
 
   @media (max-width: 600px) {
     padding: 15px 11px;
@@ -1369,6 +1223,7 @@ const PanelSubtitle = styled.p`
   margin: 0;
   color: #84939B;
   font-size: 11px;
+  line-height: 1.6;
 `;
 
 const TotalBadge = styled.span`
@@ -1378,6 +1233,7 @@ const TotalBadge = styled.span`
   border-radius: 7px;
   font-size: 11px;
   font-weight: 700;
+  white-space: nowrap;
 `;
 
 const Toolbar = styled.div`
@@ -1385,6 +1241,8 @@ const Toolbar = styled.div`
   gap: 10px;
   margin-bottom: 16px;
   align-items: center;
+  width: 100%;
+  min-width: 0;
 
   @media (max-width: 650px) {
     flex-wrap: wrap;
@@ -1402,6 +1260,7 @@ const SearchWrapper = styled.div`
   color: #82939B;
   flex: 1;
   min-width: 180px;
+  box-sizing: border-box;
 
   &:focus-within {
     border-color: #167D8D;
@@ -1410,6 +1269,7 @@ const SearchWrapper = styled.div`
 
 const SearchInput = styled.input`
   width: 100%;
+  min-width: 0;
   border: none;
   outline: none;
   color: #243746;
@@ -1428,11 +1288,14 @@ const FilterButton = styled.button`
   height: 43px;
   padding: 0 13px;
   border-radius: 8px;
-  border: 1px solid ${({ $active }) => $active ? "#167D8D" : "#DFE7EA"};
-  background: ${({ $active }) => $active ? "#E3F3F4" : "white"};
+  border: 1px solid ${({ $active }) =>
+    $active ? "#167D8D" : "#DFE7EA"};
+  background: ${({ $active }) =>
+    $active ? "#E3F3F4" : "white"};
   color: #344B59;
   cursor: pointer;
   font-size: 12px;
+  white-space: nowrap;
 `;
 
 const FilterCount = styled.span`
@@ -1450,6 +1313,11 @@ const ClearButton = styled.button`
   font-size: 11px;
   font-weight: 650;
   cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
 `;
 
 const FilterPanel = styled.div`
@@ -1471,6 +1339,7 @@ const FilterGroup = styled.div`
   flex-direction: column;
   gap: 7px;
   flex: 1;
+  min-width: 0;
 `;
 
 const FilterLabel = styled.label`
@@ -1480,6 +1349,7 @@ const FilterLabel = styled.label`
 `;
 
 const FilterSelect = styled.select`
+  width: 100%;
   height: 39px;
   padding: 0 11px;
   border: 1px solid #DCE5E8;
@@ -1488,11 +1358,19 @@ const FilterSelect = styled.select`
   color: #344B59;
   outline: none;
   font-size: 12px;
+
+  &:focus {
+    border-color: #167D8D;
+  }
 `;
 
 const TableWrapper = styled.div`
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 7px;
 `;
 
 const VendorTable = styled.table`
@@ -1536,6 +1414,7 @@ const VendorCell = styled.div`
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 170px;
 `;
 
 const VendorAvatar = styled.div`
@@ -1556,6 +1435,7 @@ const VendorInfo = styled.div`
   flex-direction: column;
   gap: 5px;
   max-width: 180px;
+  min-width: 0;
 `;
 
 const VendorName = styled.strong`
@@ -1584,6 +1464,7 @@ const ContactInfo = styled.div`
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 170px;
 `;
 
 const ContactLine = styled.div`
@@ -1592,6 +1473,14 @@ const ContactLine = styled.div`
   gap: 6px;
   color: #71838D;
   font-size: 10px;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  span {
+    overflow-wrap: anywhere;
+  }
 `;
 
 const LocationText = styled.div`
@@ -1600,6 +1489,11 @@ const LocationText = styled.div`
   gap: 5px;
   font-size: 10px;
   color: #667983;
+  min-width: 100px;
+
+  svg {
+    flex-shrink: 0;
+  }
 `;
 
 const ContractCount = styled.button`
@@ -1612,6 +1506,10 @@ const ContractCount = styled.button`
   font-weight: 700;
   cursor: pointer;
   font-size: 12px;
+
+  &:hover {
+    color: #116574;
+  }
 `;
 
 const StatusBadge = styled.span`
@@ -1625,7 +1523,7 @@ const StatusBadge = styled.span`
   white-space: nowrap;
 
   background: ${({ $status }) => {
-    const s = $status.toLowerCase();
+    const s = normalize($status);
     if (s === "active" || s === "approved") return "#E6F5EC";
     if (s === "pending") return "#FFF4DF";
     if (s === "inactive" || s === "rejected") return "#FCECEC";
@@ -1633,7 +1531,7 @@ const StatusBadge = styled.span`
   }};
 
   color: ${({ $status }) => {
-    const s = $status.toLowerCase();
+    const s = normalize($status);
     if (s === "active" || s === "approved") return "#26845D";
     if (s === "pending") return "#B47C25";
     if (s === "inactive" || s === "rejected") return "#C25A5A";
@@ -1644,10 +1542,11 @@ const StatusBadge = styled.span`
 const StatusDot = styled.span`
   width: 6px;
   height: 6px;
+  flex-shrink: 0;
   border-radius: 50%;
 
   background: ${({ $status }) => {
-    const s = $status.toLowerCase();
+    const s = normalize($status);
     if (s === "active" || s === "approved") return "#26845D";
     if (s === "pending") return "#C28A32";
     if (s === "inactive" || s === "rejected") return "#C25A5A";
@@ -1658,11 +1557,13 @@ const StatusDot = styled.span`
 const ActionGroup = styled.div`
   display: flex;
   gap: 5px;
+  align-items: center;
 `;
 
 const ActionButton = styled.button`
   width: 31px;
   height: 31px;
+  flex-shrink: 0;
   border-radius: 7px;
   border: 1px solid #E4EAED;
   color: #617681;
@@ -1732,12 +1633,15 @@ const PaginationActions = styled.div`
 `;
 
 const PageButton = styled.button`
-  width: 32px;
+  min-width: 32px;
   height: 32px;
+  padding: 0 7px;
   border-radius: 6px;
   border: 1px solid #E2E8EA;
-  background: ${({ $active }) => $active ? "#167D8D" : "white"};
-  color: ${({ $active }) => $active ? "white" : "#52636D"};
+  background: ${({ $active }) =>
+    $active ? "#167D8D" : "white"};
+  color: ${({ $active }) =>
+    $active ? "white" : "#52636D"};
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -1750,11 +1654,17 @@ const PageButton = styled.button`
 `;
 
 const QuickActionsPanel = styled.section`
+  width: 100%;
+  min-width: 0;
   background: white;
   border: 1px solid #E5EAED;
   border-radius: 12px;
   padding: 22px;
-  margin-bottom: 22px;
+  box-sizing: border-box;
+
+  @media (max-width: 600px) {
+    padding: 16px;
+  }
 `;
 
 const QuickHeading = styled.h3`
@@ -1777,6 +1687,7 @@ const QuickCard = styled.button`
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   padding: 15px;
   border: 1px solid #E6ECEF;
   border-radius: 9px;
@@ -1794,6 +1705,7 @@ const QuickCard = styled.button`
 
   > div:nth-child(2) {
     flex: 1;
+    min-width: 0;
   }
 `;
 
@@ -1808,6 +1720,10 @@ const QuickIcon = styled.div`
   flex-shrink: 0;
 `;
 
+const QuickText = styled.div`
+  min-width: 0;
+`;
+
 const QuickTitle = styled.strong`
   display: block;
   color: #344B59;
@@ -1820,15 +1736,192 @@ const QuickDescription = styled.span`
   font-size: 10px;
 `;
 
-const Footer = styled.footer`
+// ==================================================
+// EDIT VENDOR MODAL STYLES
+// ==================================================
+
+const ModalOverlay = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(7, 27, 43, 0.55);
   display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+`;
+
+const EditModal = styled.div`
+  width: 100%;
+  max-width: 680px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 26px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  box-sizing: border-box;
+  margin: auto;
+
+  @media (max-width: 550px) {
+    padding: 18px;
+  }
+`;
+
+const ModalHeader = styled.div`
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  color: #97A3A9;
-  font-size: 10px;
-  padding: 10px 2px 20px;
+  gap: 15px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e8edef;
+  margin-bottom: 22px;
+`;
+
+const ModalTitle = styled.h2`
+  margin: 0 0 7px;
+  color: #243746;
+  font-size: 19px;
+  font-weight: 700;
+`;
+
+const ModalDescription = styled.p`
+  margin: 0;
+  color: #84939b;
+  font-size: 12px;
+  line-height: 1.6;
+`;
+
+const CloseButton = styled.button`
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e5eaed;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #617681;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:hover {
+    background: #fcecec;
+    color: #c25a5a;
+  }
+`;
+
+const EditForm = styled.form`
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+`;
+
+const FormGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 
   @media (max-width: 500px) {
-    flex-direction: column;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+`;
+
+const FormGroup = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+`;
+
+const FormLabel = styled.label`
+  color: #536771;
+  font-size: 11px;
+  font-weight: 650;
+`;
+
+const FormInput = styled.input`
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid #dce5e8;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #243746;
+  outline: none;
+  font-size: 12px;
+
+  &:focus {
+    border-color: #167d8d;
+    box-shadow: 0 0 0 3px rgba(22, 125, 141, 0.1);
+  }
+`;
+
+const FormSelect = styled.select`
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid #dce5e8;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #243746;
+  outline: none;
+  font-size: 12px;
+
+  &:focus {
+    border-color: #167d8d;
+  }
+`;
+
+const ModalActions = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid #e8edef;
+
+  @media (max-width: 400px) {
+    flex-direction: column-reverse;
+
+    button {
+      width: 100%;
+    }
+  }
+`;
+
+const CancelButton = styled.button`
+  padding: 11px 18px;
+  border: 1px solid #dce5e8;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #536771;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #f5f8f9;
+  }
+`;
+
+const SaveButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: none;
+  border-radius: 7px;
+  background: #167d8d;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+
+  &:hover {
+    background: #116574;
   }
 `;

@@ -1,619 +1,894 @@
 
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import styled from "styled-components";
 import {
+  useNavigate,
+  useLocation,
+  Link,
+  Navigate,
+} from "react-router-dom";
+import styled from "styled-components";
+
+import {
+  Building2,
   Mail,
-  Lock,
+  LockKeyhole,
   Eye,
   EyeOff,
-  Building2,
   ArrowRight,
   ShieldCheck,
+  ChartNoAxesCombined,
   Users,
-  TrendingUp,
+  CheckCircle2,
 } from "lucide-react";
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [formData, setFormData] = useState({
-    email: "",
+    email: localStorage.getItem("rememberedEmail") || "",
     password: "",
   });
 
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+
+  const [rememberMe, setRememberMe] = useState(
+    !!localStorage.getItem("rememberedEmail")
+  );
+
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const loggedInUser = localStorage.getItem("loggedInUser");
+
+  if (loggedInUser) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
     setError("");
   };
 
   const handleLogin = (e) => {
     e.preventDefault();
 
-    if (!formData.email || !formData.password) {
+    const email = formData.email.trim().toLowerCase();
+    const password = formData.password;
+
+    if (!email || !password) {
       setError("Please enter your email and password.");
       return;
     }
 
-    // Use the same localStorage key as your Register component.
-    const users = JSON.parse(
-      localStorage.getItem("users") || "[]"
-    );
+    setLoading(true);
+    setError("");
 
-    const validUser = users.find(
-      (user) =>
-        user.email.toLowerCase() === formData.email.toLowerCase() &&
-        user.password === formData.password
-    );
+    try {
+      const storedUsers = JSON.parse(
+        localStorage.getItem("users") || "[]"
+      );
 
-    if (validUser) {
-      localStorage.setItem("loggedInUser", JSON.stringify(validUser));
+      if (!Array.isArray(storedUsers)) {
+        throw new Error("Invalid user data");
+      }
+
+      const validUser = storedUsers.find(
+        (user) =>
+          user.email?.trim().toLowerCase() === email &&
+          user.password === password
+      );
+
+      if (!validUser) {
+        setError("Invalid email or password. Please try again.");
+        setLoading(false);
+        return;
+      }
+
+      localStorage.setItem(
+        "loggedInUser",
+        JSON.stringify(validUser)
+      );
 
       if (rememberMe) {
-        localStorage.setItem("rememberedEmail", formData.email);
+        localStorage.setItem("rememberedEmail", email);
       } else {
         localStorage.removeItem("rememberedEmail");
       }
 
-      navigate("/dashboard");
-    } else {
-      setError("Invalid email or password. Please try again.");
+      const redirectPath =
+        location.state?.from?.pathname || "/dashboard";
+
+      navigate(redirectPath, { replace: true });
+    } catch (err) {
+      console.error("Login error:", err);
+      setError(
+        "Unable to retrieve account information. Please try again."
+      );
+      setLoading(false);
     }
   };
 
   return (
     <PageWrapper>
-      <LeftSection>
-        <Brand>
-          <LogoIcon>
-            <Building2 size={27} />
-          </LogoIcon>
-          <BrandText>
-            <h2>VendorSphere</h2>
-            <span>MANAGEMENT SYSTEM</span>
-          </BrandText>
-        </Brand>
+      <LoginContainer>
+        {/* LEFT BRANDING PANEL */}
+        <BrandPanel>
+          <BrandContent>
+            <BrandLogo>
+              <LogoIcon>
+                <Building2 size={28} />
+              </LogoIcon>
 
-        <HeroContent>
-          <Tagline>
-            <span></span>
-            SMART VENDOR MANAGEMENT
-          </Tagline>
+              <BrandName>
+                Vendor<span>Sphere</span>
+              </BrandName>
+            </BrandLogo>
 
-          <h1>
-            Manage Your
-            <br />
-            Vendors. <Highlight>Grow</Highlight>
-            <br />
-            Your Business.
-          </h1>
+            <BrandHeading>
+              Manage your vendors.
+              <br />
+              Build stronger
+              <br />
+              <Highlight>business relationships.</Highlight>
+            </BrandHeading>
 
-          <p>
-            A smarter way to manage vendor relationships,
-            monitor performance, track contracts, and
-            streamline your business operations.
-          </p>
+            <BrandDescription>
+              A smarter way to manage vendor relationships, monitor
+              performance, track contracts, and simplify your
+              organization's procurement operations.
+            </BrandDescription>
 
-          <FeatureList>
-            <Feature>
-              <FeatureIcon><Users size={19} /></FeatureIcon>
-              <div>
-                <strong>Vendor Management</strong>
-                <span>Manage all your vendors in one place</span>
-              </div>
-            </Feature>
+            <FeatureList>
+              <FeatureItem>
+                <FeatureIcon>
+                  <Users size={19} />
+                </FeatureIcon>
 
-            <Feature>
-              <FeatureIcon><TrendingUp size={19} /></FeatureIcon>
-              <div>
-                <strong>Performance Tracking</strong>
-                <span>Monitor vendor performance and growth</span>
-              </div>
-            </Feature>
+                <FeatureText>
+                  <strong>Vendor Management</strong>
+                  <span>Manage all your vendors in one place.</span>
+                </FeatureText>
 
-            <Feature>
-              <FeatureIcon><ShieldCheck size={19} /></FeatureIcon>
-              <div>
-                <strong>Secure Operations</strong>
-                <span>Keep your business information organized</span>
-              </div>
-            </Feature>
-          </FeatureList>
-        </HeroContent>
+                <CheckCircle2 size={19} />
+              </FeatureItem>
 
-        <LeftFooter>
-          © 2026 VendorSphere. All rights reserved.
-        </LeftFooter>
-      </LeftSection>
+              <FeatureItem>
+                <FeatureIcon>
+                  <ChartNoAxesCombined size={19} />
+                </FeatureIcon>
 
-      <RightSection>
-        <LoginCard>
-          <MobileBrand>
-            <Building2 size={28} />
-            <strong>VendorSphere</strong>
-          </MobileBrand>
+                <FeatureText>
+                  <strong>Performance Analytics</strong>
+                  <span>Track vendor performance and ratings.</span>
+                </FeatureText>
 
-          <WelcomeText>
-            <SmallText>WELCOME BACK</SmallText>
-            <h2>Sign in to your account</h2>
-            <p>
-              Enter your credentials to access your dashboard.
-            </p>
-          </WelcomeText>
+                <CheckCircle2 size={19} />
+              </FeatureItem>
 
-          <Form onSubmit={handleLogin}>
-            <InputGroup>
-              <label>Email Address</label>
-              <InputWrapper>
-                <Mail size={19} />
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="Enter your email address"
-                  value={formData.email}
-                  onChange={handleChange}
-                  autoComplete="email"
-                />
-              </InputWrapper>
-            </InputGroup>
+              <FeatureItem>
+                <FeatureIcon>
+                  <ShieldCheck size={19} />
+                </FeatureIcon>
 
-            <InputGroup>
-              <label>Password</label>
-              <InputWrapper>
-                <Lock size={19} />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  placeholder="Enter your password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  autoComplete="current-password"
-                />
-                <PasswordToggle
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-                </PasswordToggle>
-              </InputWrapper>
-            </InputGroup>
+                <FeatureText>
+                  <strong>Secure Operations</strong>
+                  <span>Keep business information organized.</span>
+                </FeatureText>
 
-            <Options>
-              <Remember>
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                />
-                Remember me
-              </Remember>
+                <CheckCircle2 size={19} />
+              </FeatureItem>
+            </FeatureList>
 
-              <Link to="/forgot-password">
-                Forgot password?
-              </Link>
-            </Options>
+            <BrandFooter>
+              © {new Date().getFullYear()} VendorSphere. All rights reserved.
+            </BrandFooter>
+          </BrandContent>
+        </BrandPanel>
 
-            {error && <ErrorMessage>{error}</ErrorMessage>}
+        {/* RIGHT LOGIN PANEL */}
+        <FormPanel>
+          <FormContent>
+            <MobileBrand>
+              <LogoIcon>
+                <Building2 size={25} />
+              </LogoIcon>
 
-            <LoginButton type="submit">
-              Sign In
-              <ArrowRight size={19} />
-            </LoginButton>
-          </Form>
+              <BrandName>
+                Vendor<span>Sphere</span>
+              </BrandName>
+            </MobileBrand>
 
-          <Divider>
-            <span>OR</span>
-          </Divider>
+            <FormHeader>
+              <WelcomeText>WELCOME BACK</WelcomeText>
 
-          <RegisterText>
-            Don't have an account?{" "}
-            <Link to="/register">Create an account</Link>
-          </RegisterText>
+              <FormTitle>Sign in to your account</FormTitle>
 
-          <SecurityNote>
-            <ShieldCheck size={17} />
-            Your information is protected and secure.
-          </SecurityNote>
-        </LoginCard>
-      </RightSection>
+              <FormSubtitle>
+                Enter your credentials to access your dashboard.
+              </FormSubtitle>
+            </FormHeader>
+
+            <LoginForm onSubmit={handleLogin}>
+              {error && (
+                <ErrorMessage role="alert">
+                  {error}
+                </ErrorMessage>
+              )}
+
+              <InputGroup>
+                <InputLabel htmlFor="email">
+                  Email Address
+                </InputLabel>
+
+                <InputWrapper>
+                  <InputIcon>
+                    <Mail size={19} />
+                  </InputIcon>
+
+                  <InputField
+                    id="email"
+                    type="email"
+                    name="email"
+                    placeholder="Enter your email address"
+                    value={formData.email}
+                    onChange={handleChange}
+                    autoComplete="email"
+                    required
+                  />
+                </InputWrapper>
+              </InputGroup>
+
+              <InputGroup>
+                <PasswordLabelRow>
+                  <InputLabel htmlFor="password">
+                    Password
+                  </InputLabel>
+
+                  <ForgotPassword to="/forgot-password">
+                    Forgot password?
+                  </ForgotPassword>
+                </PasswordLabelRow>
+
+                <InputWrapper>
+                  <InputIcon>
+                    <LockKeyhole size={19} />
+                  </InputIcon>
+
+                  <InputField
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    name="password"
+                    placeholder="Enter your password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    autoComplete="current-password"
+                    required
+                  />
+
+                  <PasswordToggle
+                    type="button"
+                    onClick={() =>
+                      setShowPassword((prev) => !prev)
+                    }
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                  >
+                    {showPassword ? (
+                      <EyeOff size={19} />
+                    ) : (
+                      <Eye size={19} />
+                    )}
+                  </PasswordToggle>
+                </InputWrapper>
+              </InputGroup>
+
+              <RememberRow>
+                <RememberLabel>
+                  <RememberCheckbox
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) =>
+                      setRememberMe(e.target.checked)
+                    }
+                  />
+
+                  <span>Remember me</span>
+                </RememberLabel>
+              </RememberRow>
+
+              <SubmitButton
+                type="submit"
+                disabled={loading}
+              >
+                <span>
+                  {loading ? "Signing in..." : "Sign In"}
+                </span>
+
+                {!loading && <ArrowRight size={19} />}
+              </SubmitButton>
+            </LoginForm>
+
+            <RegisterText>
+              Don't have an account?{" "}
+              <RegisterLink to="/register">
+                Create an account
+              </RegisterLink>
+            </RegisterText>
+
+            <SecurityNote>
+              <ShieldCheck size={17} />
+              <span>Your account information is protected.</span>
+            </SecurityNote>
+          </FormContent>
+        </FormPanel>
+      </LoginContainer>
     </PageWrapper>
   );
 };
 
 export default Login;
 
-// ---------------- STYLES ----------------
+/* =================================
+   RESPONSIVE FULL-WIDTH STYLES
+================================= */
 
-const PageWrapper = styled.div`
+const PageWrapper = styled.main`
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
   display: flex;
-  background: #f6f8fb;
-  font-family: "Inter", sans-serif;
+  overflow-x: clip;
+  background: #ffffff;
+  box-sizing: border-box;
 
-  @media (max-width: 768px) {
-    flex-direction: column;
+  * {
+    box-sizing: border-box;
   }
 `;
 
-const LeftSection = styled.section`
-  width: 50%;
+const LoginContainer = styled.div`
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 100vh;
-  padding: 38px 8%;
-  background: linear-gradient(145deg, #142d40, #1c4650, #244e4a);
-  color: white;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: none;
+  border-radius: 0;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+
+  @media (max-width: 768px) {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+`;
+
+const BrandPanel = styled.section`
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  padding: clamp(25px, 5vw, 70px);
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: center;
+
   position: relative;
   overflow: hidden;
+
+  color: #ffffff;
+  background: linear-gradient(145deg, #183b36 0%, #102d29 100%);
+
+  &::before {
+    content: "";
+    position: absolute;
+    width: min(380px, 75vw);
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 50%;
+    top: -150px;
+    right: -150px;
+    pointer-events: none;
+  }
 
   &::after {
     content: "";
     position: absolute;
-    width: 400px;
-    height: 400px;
-    border: 1px solid rgba(255,255,255,0.09);
+    width: min(300px, 65vw);
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 50%;
-    right: -180px;
-    bottom: -130px;
+    bottom: -140px;
+    left: -120px;
+    pointer-events: none;
+  }
+
+  @media (max-width: 1050px) {
+    padding: 35px;
   }
 
   @media (max-width: 768px) {
-    width: 100%;
-    min-height: auto;
-    padding: 25px 7%;
+    display: none;
   }
 `;
 
-const Brand = styled.div`
+const BrandContent = styled.div`
+  width: 100%;
+  max-width: 490px;
+  min-width: 0;
+  margin: auto;
+  position: relative;
+  z-index: 1;
+`;
+
+const BrandLogo = styled.div`
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 13px;
+  margin-bottom: clamp(30px, 6vh, 75px);
+  min-width: 0;
 `;
 
 const LogoIcon = styled.div`
-  width: 48px;
-  height: 48px;
-  background: #6bb68a;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-`;
-
-const BrandText = styled.div`
-  h2 {
-    margin: 0;
-    font-size: 22px;
-    letter-spacing: 0.3px;
-  }
-
-  span {
-    font-size: 9px;
-    letter-spacing: 2px;
-    color: #b5d0c5;
-  }
-`;
-
-const HeroContent = styled.div`
-  max-width: 520px;
-  margin: 55px 0;
-
-  h1 {
-    font-size: clamp(36px, 4.2vw, 59px);
-    line-height: 1.15;
-    margin: 22px 0;
-    font-weight: 700;
-    letter-spacing: -1.5px;
-  }
-
-  p {
-    color: #c2d2d4;
-    line-height: 1.8;
-    font-size: 15px;
-    max-width: 440px;
-  }
-
-  @media (max-width: 768px) {
-    margin: 35px 0 10px;
-
-    h1 {
-      font-size: 34px;
-    }
-
-    p {
-      font-size: 13px;
-    }
-  }
-`;
-
-const Tagline = styled.div`
+  width: 47px;
+  height: 47px;
+  border-radius: 13px;
+  background: #628b70;
+  color: #ffffff;
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: #a8d6b7;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 2px;
+  justify-content: center;
+  flex-shrink: 0;
+`;
+
+const BrandName = styled.div`
+  min-width: 0;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.8px;
+  color: #ffffff;
 
   span {
-    height: 2px;
-    width: 25px;
-    background: #80c79a;
+    color: #8bb99a;
+  }
+`;
+
+const BrandHeading = styled.h1`
+  font-size: clamp(30px, 3.3vw, 45px);
+  line-height: 1.2;
+  font-weight: 750;
+  letter-spacing: -1.7px;
+  margin: 0 0 22px;
+  color: #ffffff;
+  overflow-wrap: break-word;
+
+  @media (max-width: 1000px) {
+    font-size: clamp(28px, 3vw, 36px);
   }
 `;
 
 const Highlight = styled.span`
-  color: #81d6a0;
+  color: #91bd9c;
+`;
+
+const BrandDescription = styled.p`
+  color: #c0d0c9;
+  font-size: 15px;
+  line-height: 1.8;
+  margin: 0 0 35px;
+  max-width: 430px;
+  overflow-wrap: break-word;
 `;
 
 const FeatureList = styled.div`
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  margin-top: 40px;
-
-  @media (max-width: 768px) {
-    display: none;
-  }
+  gap: 13px;
 `;
 
-const Feature = styled.div`
+const FeatureItem = styled.div`
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 14px;
+  padding: 15px;
 
-  strong, span {
-    display: block;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.045);
+  border-radius: 12px;
+
+  transition: background 0.25s ease, transform 0.25s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.09);
+    transform: translateX(4px);
   }
 
-  strong {
-    font-size: 14px;
-    margin-bottom: 5px;
-  }
-
-  span {
-    font-size: 12px;
-    color: #b5c9ca;
+  > svg {
+    margin-left: auto;
+    color: #8bb99a;
+    flex-shrink: 0;
   }
 `;
 
 const FeatureIcon = styled.div`
-  width: 43px;
-  height: 43px;
+  width: 39px;
+  height: 39px;
   border-radius: 10px;
-  background: rgba(255,255,255,0.1);
-  display: grid;
-  place-items: center;
-  color: #8cdbac;
-`;
-
-const LeftFooter = styled.div`
-  color: #a9c0c0;
-  font-size: 11px;
-
-  @media (max-width: 768px) {
-    display: none;
-  }
-`;
-
-const RightSection = styled.section`
-  width: 50%;
+  background: rgba(132, 183, 147, 0.15);
+  color: #a2c9ad;
   display: flex;
-  justify-content: center;
   align-items: center;
-  padding: 50px 7%;
+  justify-content: center;
+  flex-shrink: 0;
+`;
 
-  @media (max-width: 768px) {
-    width: 100%;
-    padding: 45px 6%;
+const FeatureText = styled.div`
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  strong {
+    font-size: 13px;
+    font-weight: 650;
+    color: #ffffff;
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    font-size: 11px;
+    color: #b2c6bc;
+    overflow-wrap: anywhere;
   }
 `;
 
-const LoginCard = styled.div`
+const BrandFooter = styled.div`
+  margin-top: clamp(25px, 5vh, 55px);
+  font-size: 11px;
+  color: #91aaa0;
+  overflow-wrap: anywhere;
+`;
+
+const FormPanel = styled.section`
   width: 100%;
-  max-width: 440px;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: clamp(25px, 5vw, 65px);
+  background: #ffffff;
+  overflow: hidden;
+
+  @media (max-width: 1050px) {
+    padding: 35px;
+  }
+
+  @media (max-width: 768px) {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 35px clamp(20px, 6vw, 45px);
+  }
+
+  @media (max-width: 420px) {
+    padding: 25px 20px;
+  }
+`;
+
+const FormContent = styled.div`
+  width: 100%;
+  max-width: 430px;
+  min-width: 0;
+  margin: auto;
 `;
 
 const MobileBrand = styled.div`
   display: none;
   align-items: center;
-  gap: 10px;
-  color: #245c4b;
-  font-size: 20px;
-  margin-bottom: 35px;
+  gap: 11px;
+  margin-bottom: 45px;
+
+  ${LogoIcon} {
+    width: 43px;
+    height: 43px;
+  }
+
+  ${BrandName} {
+    color: #243b35;
+    font-size: 23px;
+
+    span {
+      color: #628b70;
+    }
+  }
 
   @media (max-width: 768px) {
     display: flex;
   }
 `;
 
+const FormHeader = styled.div`
+  width: 100%;
+  margin-bottom: 38px;
+`;
+
 const WelcomeText = styled.div`
-  margin-bottom: 35px;
-
-  h2 {
-    font-size: 30px;
-    color: #203442;
-    margin: 12px 0;
-  }
-
-  p {
-    color: #82909b;
-    font-size: 14px;
-  }
-
-  @media (max-width: 480px) {
-    h2 {
-      font-size: 25px;
-    }
-  }
-`;
-
-const SmallText = styled.span`
-  color: #4e9872;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 750;
   letter-spacing: 2px;
+  color: #628b70;
+  margin-bottom: 13px;
 `;
 
-const Form = styled.form`
+const FormTitle = styled.h2`
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 750;
+  letter-spacing: -1.1px;
+  color: #243b35;
+  margin: 0 0 12px;
+  overflow-wrap: break-word;
+`;
+
+const FormSubtitle = styled.p`
+  font-size: 14px;
+  line-height: 1.7;
+  color: #87928d;
+  margin: 0;
+  overflow-wrap: break-word;
+`;
+
+const LoginForm = styled.form`
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 23px;
 `;
 
 const InputGroup = styled.div`
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-
-  label {
-    color: #354854;
-    font-size: 13px;
-    font-weight: 600;
-  }
+  gap: 9px;
 `;
 
-const InputWrapper = styled.div`
-  height: 53px;
-  border: 1px solid #dce3e8;
-  background: white;
-  border-radius: 9px;
-  padding: 0 15px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #87949e;
-  transition: 0.2s;
-
-  &:focus-within {
-    border-color: #579879;
-    box-shadow: 0 0 0 3px rgba(87,152,121,0.1);
-  }
-
-  input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    font-size: 13px;
-    color: #273b47;
-
-    &::placeholder {
-      color: #aab4bb;
-    }
-  }
+const InputLabel = styled.label`
+  font-size: 13px;
+  font-weight: 650;
+  color: #34483f;
 `;
 
-const PasswordToggle = styled.button`
-  border: none;
-  background: transparent;
-  color: #87949e;
-  cursor: pointer;
-  display: flex;
-  padding: 4px;
-`;
-
-const Options = styled.div`
+const PasswordLabelRow = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  font-size: 12px;
+  gap: 8px;
+`;
 
-  a {
-    color: #39845e;
-    font-weight: 600;
-    text-decoration: none;
+const ForgotPassword = styled(Link)`
+  font-size: 12px;
+  font-weight: 650;
+  color: #628b70;
+  text-decoration: none;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: #345d43;
+    text-decoration: underline;
   }
 `;
 
-const Remember = styled.label`
+const InputWrapper = styled.div`
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: #667782;
-  cursor: pointer;
+  width: 100%;
+  min-width: 0;
+`;
 
-  input {
-    accent-color: #39845e;
+const InputIcon = styled.div`
+  position: absolute;
+  left: 15px;
+  display: flex;
+  align-items: center;
+  color: #93a19a;
+  pointer-events: none;
+`;
+
+const InputField = styled.input`
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 53px;
+  padding: 0 47px;
+
+  border: 1px solid #e1e8e3;
+  border-radius: 9px;
+  outline: none;
+
+  background: #fbfcfb;
+  color: #263d34;
+  font-size: 13px;
+  font-family: inherit;
+
+  transition: border-color 0.2s ease, box-shadow 0.2s ease,
+    background 0.2s ease;
+
+  &::placeholder {
+    color: #a8b2ac;
+  }
+
+  &:focus {
+    border-color: #628b70;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(98, 139, 112, 0.11);
+  }
+`;
+
+const PasswordToggle = styled.button`
+  position: absolute;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  background: transparent;
+  color: #93a19a;
+  cursor: pointer;
+  padding: 5px;
+  flex-shrink: 0;
+
+  &:hover {
+    color: #628b70;
+  }
+`;
+
+const RememberRow = styled.div`
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: -5px;
+`;
+
+const RememberLabel = styled.label`
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #66766d;
+`;
+
+const RememberCheckbox = styled.input`
+  width: 16px;
+  height: 16px;
+  accent-color: #628b70;
+  cursor: pointer;
+  flex-shrink: 0;
+`;
+
+const SubmitButton = styled.button`
+  width: 100%;
+  min-width: 0;
+  height: 54px;
+  border: none;
+  border-radius: 9px;
+
+  background: linear-gradient(135deg, #628b70, #426c52);
+  color: #ffffff;
+
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+
+  cursor: pointer;
+  margin-top: 5px;
+
+  box-shadow: 0 7px 17px rgba(66, 108, 82, 0.18);
+  transition: transform 0.2s ease, box-shadow 0.2s ease,
+    opacity 0.2s ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(66, 108, 82, 0.25);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
   }
 `;
 
 const ErrorMessage = styled.div`
-  color: #d33e3e;
-  font-size: 12px;
-  background: #fff0f0;
-  padding: 11px;
-  border-radius: 6px;
-`;
-
-const LoginButton = styled.button`
   width: 100%;
-  height: 54px;
-  border: none;
-  border-radius: 9px;
-  background: #28664e;
-  color: white;
-  font-size: 14px;
-  font-weight: 600;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
-  cursor: pointer;
-  transition: 0.3s;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
 
-  &:hover {
-    background: #1d513e;
-    transform: translateY(-2px);
-    box-shadow: 0 7px 18px rgba(40,102,78,0.2);
-  }
-`;
+  border: 1px solid #f1caca;
+  background: #fff3f3;
+  color: #c34242;
 
-const Divider = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin: 30px 0;
-  color: #a0abb3;
-  font-size: 11px;
-
-  &::before, &::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: #e4e9ed;
-  }
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 `;
 
 const RegisterText = styled.p`
+  margin: 30px 0 0;
   text-align: center;
-  color: #7b8992;
   font-size: 13px;
+  color: #87928d;
+  overflow-wrap: break-word;
+`;
 
-  a {
-    color: #39845e;
-    font-weight: 700;
-    text-decoration: none;
+const RegisterLink = styled(Link)`
+  color: #628b70;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    color: #345d43;
+    text-decoration: underline;
   }
 `;
 
 const SecurityNote = styled.div`
   display: flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
-  color: #82918d;
+  margin-top: 42px;
+  color: #94a29a;
   font-size: 11px;
-  margin-top: 38px;
+  text-align: center;
+
+  svg {
+    color: #628b70;
+    flex-shrink: 0;
+  }
 `;
